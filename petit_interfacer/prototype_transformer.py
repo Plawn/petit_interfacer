@@ -98,7 +98,8 @@ def interface_binder_for(proto: T) -> Callable[[Callable], T]:
     - `RealOptional[T]`: the decorated function doesn't have to ask for this
       parameter. Every other prototype parameter is required.
     - `BlindBind[T]`: receives the decorated function's unannotated parameter.
-      A prototype can have at most one `BlindBind` parameter.
+      A prototype can have at most one `BlindBind` parameter. Without one, an
+      unannotated parameter receives `None`.
 
     If `proto` is a coroutine function, decorated functions must be coroutine
     functions too, and vice versa.

@@ -90,7 +90,12 @@ def validate_blindbind(names: List[str], classes: List[Any]) -> Optional[str]:
 
 
 def is_already_described_prototype(func: Callable, proto: Callable) -> bool:
-    """Return True if `func`'s parameter types already match `proto`'s, in order."""
+    """Return True if `func` can already be called with `proto`'s types.
+
+    Each annotated parameter type of `proto` must be a subclass of the type at
+    the same position in `func`. Unannotated parameters are ignored, and so are
+    extra parameters of `func`.
+    """
     func_proto = get_parameters_hint(func)
     l = list(func_proto.values())
     described_proto = get_parameters_hint(proto)

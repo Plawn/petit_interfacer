@@ -87,8 +87,9 @@ prototype:
 3. **Required parameters.** Every prototype parameter that is not wrapped in
    `RealOptional` must have been bound, otherwise `MissingHints` is raised.
 
-If the function already has the same parameter types as the prototype, in the
-same order, it is returned unchanged.
+If the function's parameters already accept the prototype's types, position by
+position (each prototype type is a subclass of the function's type at the same
+position), the function is returned unchanged, without an adapter.
 
 Binding is decided only once, when the function is decorated. A function that
 can't be bound fails at import time, not when it is called.
@@ -137,7 +138,7 @@ Dataclasses can't be detected with `issubclass`. For this kind of type, the lib
 provides `ClassProxyTest`: subclass it and implement `is_correct_type`, which is
 called with the annotation of the decorated function's parameter.
 
-`Dataclass` is provided out of the box and is implemented like this:
+`Dataclass` is provided out of the box. It is equivalent to:
 
 ```python
 from dataclasses import is_dataclass
@@ -228,6 +229,11 @@ All exceptions live in `petit_interfacer.exceptions`.
 - A parameter annotated with a type that matches nothing in the prototype is
   not reliably bound to `BlindBind`: depending on parameter order, decoration
   can fail. Leave the `BlindBind` parameter unannotated.
+- If the prototype has no `BlindBind` parameter, an unannotated parameter is
+  not rejected: it silently receives `None`.
+- The "already matches" shortcut only compares annotated parameters, and
+  ignores extra parameters of the function. A prototype without any type hints
+  therefore returns every function unchanged.
 - The adapter is generated with `eval` / `exec` at decoration time.
 - `Remove` is exported but not implemented yet.
 
