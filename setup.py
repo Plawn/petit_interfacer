@@ -6,7 +6,7 @@ with open('readme.md', 'r') as f :
 setup(
     name='petit_interfacer',
     version='0.1.4',
-    description='Convert your function prototypes to work faster',
+    description='Bind functions to a fixed prototype using their type hints',
     packages=['petit_interfacer'],
     url='https://github.com/Plawn/petit_interfacer',
     license='apache-2.0',
