@@ -1,7 +1,7 @@
 
 
 class MissingHints(Exception):
-    """The interfacer could'nt find a suitable match for the given prototype and function
+    """The interfacer couldn't bind every required prototype parameter to the function.
     """
 
 

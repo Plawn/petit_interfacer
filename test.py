@@ -1,4 +1,4 @@
-"""Run all tests inside of *_test.py modules located in the same directory."""
+"""Discover and run all tests in petit_interfacer/tests."""
 
 
 import sys

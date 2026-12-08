@@ -22,11 +22,18 @@ output = {func_name}
 
 
 def adapt_for(all_args: List[str], proto: Callable[[T], U], args: Dict[str, str], is_async: bool) -> Callable[[Callable], Callable]:
+    """Build a decorator that wraps a function into the signature of `proto`.
+
+    `all_args` are the parameter names of `proto` and `args` maps each
+    prototype parameter name to the name of the function parameter it feeds.
+    The wrapper is generated with `eval` (sync) or `exec` (async).
+
+    Raises:
+        TypeError: if the function and the prototype are not both sync or both async.
+    """
     def decorator(func: Callable):
         if is_already_described_prototype(func, proto):
-            # no need to try to bind, the func has the good amount of args
-            # TODO: assert!
-            # should we add more feature?
+            # the function already matches the prototype, no adapter needed
             return func
         # TODO: bind remaining params if `func` has more default params than all_args
         new_func = None
@@ -63,28 +70,44 @@ def adapt_for(all_args: List[str], proto: Callable[[T], U], args: Dict[str, str]
 
 # TODO: not enough type hint
 def make_transfomer(all_args: List[str], proto: Callable[[T], U]) -> Callable[[Callable], Callable]:
+    """Partially apply `adapt_for` with the prototype and its parameter names."""
     return functools.partial(adapt_for, all_args, proto)
 
 
 # TODO: type hint seems false
 def transformer_from_prototype(proto: Callable[[T], U]):
+    """Return a transformer for `proto`.
+
+    The result must be called with `(args, is_async)`, where `args` maps each
+    prototype parameter name to a function parameter name, and returns a
+    decorator. `interface_binder_for` computes `args` from the type hints.
+    """
     return make_transfomer(inspect.signature(proto).parameters.keys(), proto)
 
 
 def interface_binder_for(proto: T) -> Callable[[Callable], T]:
-    """Will try to bind two interfaces together by using type hinting:
+    """Return a decorator that binds functions to the signature of `proto`.
 
-    You can use special annotations for this, such as RealOptional and BlindBind
+    Each parameter of the decorated function is matched with a parameter of
+    `proto` using type hints (`issubclass`, or `ClassProxyTest.is_correct_type`).
+    The decorated function then accepts the full prototype and only receives the
+    arguments it asked for.
 
-    ### RealOptional
+    Special annotations:
 
-    The decorator won't force the bind the parameter if it is missing in the decorated function
+    - `RealOptional[T]`: the decorated function doesn't have to ask for this
+      parameter. Every other prototype parameter is required.
+    - `BlindBind[T]`: receives the decorated function's unannotated parameter.
+      A prototype can have at most one `BlindBind` parameter.
 
-    ### BlindBind
+    If `proto` is a coroutine function, decorated functions must be coroutine
+    functions too, and vice versa.
 
-    If an annotation is missing, then the decorator will bind the unknown parameter on the BlindBind parameter
-
-    As such you can only have one BindBind parameter per function prototype
+    Raises:
+        TooManyBlindBinds: if `proto` has more than one `BlindBind` parameter.
+        MissingHints: (from the decorator) if a required parameter can't be bound.
+        TypeError: (from the decorator) if the function is sync and `proto` is
+            async, or the opposite.
     """
     parameters = get_parameters_hint(proto)
     required_names: Set[str] = {
@@ -101,7 +124,7 @@ def interface_binder_for(proto: T) -> Callable[[Callable], T]:
         res: Dict[str, str] = {}
         sig = get_parameters_hint(func)
 
-        # in case of None, sig doesn't have any data
+        # unannotated parameters are missing from the type hints, add them as None
         for n, v in inspect.signature(func).parameters.items():
             if n not in sig:
                 sig[n] = None
@@ -127,11 +150,6 @@ def interface_binder_for(proto: T) -> Callable[[Callable], T]:
                             res[names[i]] = param_name
                             handled_params += 1
                             break
-                #     else:
-                #         break
-                # else:
-                #     raise Exception(
-                #         f'Invalid type hint in {func.__name__}, {annotation}')
 
             elif annotation is None:
                 res[blind_param] = param_name
