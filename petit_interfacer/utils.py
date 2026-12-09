@@ -10,15 +10,18 @@ T = TypeVar('T')
 U = TypeVar('U')
 
 def get_parameters_hint(func: Callable) -> Dict[str, Any]:
+    """Return the resolved type hints of `func`'s parameters, without the return type."""
     parameters = get_type_hints(func)
     if 'return' in parameters:
         del parameters['return']
     return parameters
 
 class ClassProxyTest(ABC):
-    """This class can be used to handle some types which can't be handle with issubclass
+    """Base class for types that can't be matched with `issubclass`.
 
-    It was written to handle dataclasses at the origin
+    Subclass it and implement `is_correct_type`, which receives the annotation
+    of the decorated function's parameter. It was originally written to
+    support dataclasses (see `Dataclass`).
     """
     @abstractstaticmethod
     def is_correct_type(t: Any) -> bool: ...
@@ -54,20 +57,26 @@ def clean_union_type(l: list) -> None:
         l.remove(_RealOptional)
 
 
+# The decorated function doesn't have to ask for this parameter
 RealOptional = Union[T, _RealOptional]
+# Receives the decorated function's unannotated parameter (one per prototype)
 BlindBind = Union[T, _BlindBind]
+# Not implemented yet
 Remove = Union[T, _Remove]
 
 
 class Dataclass(ClassProxyTest):
-    """As dataclasses does not provide a class to be used with issubclass, we use this proxy to handle it
-    """
+    """Match any dataclass, as dataclasses can't be detected with `issubclass`."""
     def is_correct_type(t: Any) -> bool:
         return is_dataclass(t)
 
 
 def validate_blindbind(names: List[str], classes: List[Any]) -> Optional[str]:
-    # check if only one BlindBind
+    """Return the name of the prototype's `BlindBind` parameter, or None.
+
+    Raises:
+        TooManyBlindBinds: if there is more than one `BlindBind` parameter.
+    """
     blind_param: Optional[str] = None
     for name, v in zip(names, classes):
         if is_blindbind(v):
@@ -81,6 +90,12 @@ def validate_blindbind(names: List[str], classes: List[Any]) -> Optional[str]:
 
 
 def is_already_described_prototype(func: Callable, proto: Callable) -> bool:
+    """Return True if `func` can already be called with `proto`'s types.
+
+    Each annotated parameter type of `proto` must be a subclass of the type at
+    the same position in `func`. Unannotated parameters are ignored, and so are
+    extra parameters of `func`.
+    """
     func_proto = get_parameters_hint(func)
     l = list(func_proto.values())
     described_proto = get_parameters_hint(proto)
@@ -90,7 +105,6 @@ def is_already_described_prototype(func: Callable, proto: Callable) -> bool:
         try:
             if not issubclass(value, l[i]):
                 return False
-        except Exception as e:
-            # print(value, e)
+        except Exception:
             return False
     return True
